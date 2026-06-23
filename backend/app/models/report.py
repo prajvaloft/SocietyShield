@@ -14,6 +14,7 @@ class Report(Base):
     location = Column(String, nullable=False)
     latitude = Column(String, nullable=True)
     longitude = Column(String, nullable=True)
+    severity = Column(String, default="low")
     status = Column(String, default="pending")
 
     created_at = Column(
