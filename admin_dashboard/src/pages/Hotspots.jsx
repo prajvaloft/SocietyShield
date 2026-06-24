@@ -18,7 +18,7 @@ function Hotspots() {
   }, []);
   useEffect(() => {
     socket.onmessage = (event) => {
-      console.log("WS MESSAGE:", event.data);
+      
 
       if (
         event.data === "report_verified" ||

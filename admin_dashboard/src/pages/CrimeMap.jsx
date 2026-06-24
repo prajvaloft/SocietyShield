@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import socket from "../services/socket";
+
 const redIcon = new L.Icon({
   iconUrl:
     "https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-red.png",
@@ -37,26 +38,50 @@ const greenIcon = new L.Icon({
 
 function CrimeMap() {
   const [alerts, setAlerts] = useState([]);
+
   function getSeverityIcon(severity) {
     if (severity === "critical") return redIcon;
     if (severity === "high") return orangeIcon;
     if (severity === "medium") return yellowIcon;
-
     return greenIcon;
   }
+
+  async function loadAlerts() {
+    try {
+      const res = await fetch("http://127.0.0.1:8000/alerts");
+      const data = await res.json();
+
+      setAlerts(data);
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/alerts")
-      .then((res) => res.json())
-      .then((data) => setAlerts(data))
-      .catch((err) => console.error(err));
+    loadAlerts();
   }, []);
-  alerts.forEach((alert) => {
-    console.log(alert.id, alert.location, alert.latitude, alert.longitude);
-  });
+
+  useEffect(() => {
+    socket.onmessage = (event) => {
+      if (
+        event.data === "report_verified" ||
+        event.data === "report_rejected"
+      ) {
+        loadAlerts();
+      }
+    };
+
+    return () => {
+      socket.onmessage = null;
+    };
+  }, []);
+
   return (
     <div>
-      {" "}
       <h1>Crime Map</h1>
+
+      <p>Total Alerts: {alerts.length}</p>
+
       <div
         style={{
           height: "600px",
@@ -66,8 +91,8 @@ function CrimeMap() {
         }}
       >
         <MapContainer
-          center={[17.4401, 78.3489]}
-          zoom={11}
+          center={[17.4569, 78.3985]}
+          zoom={10}
           style={{
             height: "100%",
             width: "100%",
@@ -75,17 +100,25 @@ function CrimeMap() {
         >
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 
-          {alerts
-            .filter((alert) => {
-              const lat = Number(alert.latitude);
-              const lng = Number(alert.longitude);
+          {alerts.map((alert) => {
+            const lat = parseFloat(alert.latitude);
+            const lng = parseFloat(alert.longitude);
 
-              return !isNaN(lat) && !isNaN(lng) && lat !== 0 && lng !== 0;
-            })
-            .map((alert) => (
+            if (
+              isNaN(lat) ||
+              isNaN(lng) ||
+              lat < -90 ||
+              lat > 90 ||
+              lng < -180 ||
+              lng > 180
+            ) {
+              return null;
+            }
+
+            return (
               <Marker
                 key={alert.id}
-                position={[Number(alert.latitude), Number(alert.longitude)]}
+                position={[lat, lng]}
                 icon={getSeverityIcon(alert.severity)}
               >
                 <Popup>
@@ -98,7 +131,8 @@ function CrimeMap() {
                   Status: {alert.status}
                 </Popup>
               </Marker>
-            ))}
+            );
+          })}
         </MapContainer>
       </div>
     </div>

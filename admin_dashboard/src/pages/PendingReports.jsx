@@ -9,8 +9,6 @@ function PendingReports() {
     try {
       const data = await getPendingReports();
 
-      console.log("Pending Reports:", data);
-
       setReports(data);
     } catch (error) {
       console.error(error);
